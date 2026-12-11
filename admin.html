@@ -3361,7 +3361,13 @@
                     updatedAt: Date.now()
                 };
 
-                let prods = window.PREVIEW_DATA ? window.PREVIEW_DATA.getStoredProducts() : [];
+                // استخدام القائمة الحية المعتمدة مع استبعاد أي منتجات محذوفة
+                const deletedIds = (window.PREVIEW_DATA && typeof window.PREVIEW_DATA.getDeletedProductIds === 'function')
+                    ? window.PREVIEW_DATA.getDeletedProductIds()
+                    : new Set();
+                let prods = (allProducts && Object.keys(allProducts).length)
+                    ? Object.values(allProducts).filter(p => p && !deletedIds.has(String(p.id)))
+                    : (window.PREVIEW_DATA ? window.PREVIEW_DATA.getStoredProducts() : []);
                 if (editingProductKey) {
                     productData.id = editingProductKey;
                     const idx = prods.findIndex(p => p.id === editingProductKey);
@@ -3378,6 +3384,9 @@
 
                 // 1. حفظ محلي فوري دائماً لضمان ظهور المنتج حتى لو انقطع الإنترنت
                 if (window.PREVIEW_DATA) {
+                    if (typeof window.PREVIEW_DATA.unmarkProductDeleted === 'function') {
+                        window.PREVIEW_DATA.unmarkProductDeleted(productData.id);
+                    }
                     window.PREVIEW_DATA.saveStoredProducts(prods);
                 }
 
@@ -3391,6 +3400,16 @@
                         console.warn('[Admin] تعذر الحفظ السحابي الفوري، تم الحفظ محلياً بنجاح:', e);
                     }
                 }
+
+                // تحديث القائمة المعروضة في لوحة التحكم فوراً
+                allProducts[productData.id] = productData;
+                allProductsData[productData.id] = productData;
+                const totalCount = Object.keys(allProducts).length;
+                const statP = document.getElementById('statProducts');
+                if (statP) statP.innerText = totalCount;
+                const countEl = document.getElementById('productsCount');
+                if (countEl) countEl.innerText = totalCount + ' منتج';
+                renderProductsList(allProducts);
 
                 showToast(editingProductKey ? '✅ تم تحديث المنتج بنجاح' : '✅ تم إضافة ونشر المنتج بنجاح');
                 loadLocalAdminData();
@@ -4230,9 +4249,23 @@
 
         // ══════ PWA SERVICE WORKER ══════
         if ('serviceWorker' in navigator) {
+            let swRefreshing = false;
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (swRefreshing) return;
+                swRefreshing = true;
+                window.location.reload();
+            });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./service-worker.js')
-                    .then(reg => console.log('[PWA] Service Worker registered:', reg.scope))
+                navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
+                    .then(reg => {
+                        console.log('[PWA] Service Worker registered:', reg.scope);
+                        reg.update().catch(() => {});
+                        document.addEventListener('visibilitychange', () => {
+                            if (document.visibilityState === 'visible') {
+                                reg.update().catch(() => {});
+                            }
+                        });
+                    })
                     .catch(err => console.warn('[PWA] SW registration failed:', err));
             });
         }

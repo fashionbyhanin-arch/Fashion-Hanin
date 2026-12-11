@@ -2,7 +2,7 @@
    Fashion by Hanin – Service Worker (Client Preview Mode)
    ============================================= */
 
-const CACHE_NAME = 'fashion-hanin-preview-v15';
+const CACHE_NAME = 'fashion-hanin-preview-v16';
 
 // ===== INSTALL =====
 self.addEventListener('install', event => {
@@ -18,9 +18,14 @@ self.addEventListener('activate', event => {
   );
 });
 
-// ===== FETCH (Network First) =====
+// ===== FETCH (Network First, Bypass Stale HTTP Cache for Same-Origin) =====
 self.addEventListener('fetch', event => {
+  const req = event.request;
+  const isSameOrigin = req.method === 'GET' && new URL(req.url).origin === self.location.origin;
+  const fetchPromise = isSameOrigin
+    ? fetch(req, { cache: 'no-cache' })
+    : fetch(req);
   event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
+    fetchPromise.catch(() => caches.match(req))
   );
 });
