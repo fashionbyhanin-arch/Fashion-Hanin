@@ -6,30 +6,9 @@
  */
 
 // المنتجات التجريبية القديمة التي تم حذفها بطلب المتجر (لضمان عدم ظهورها في أي جهاز)
-const DELETED_LEGACY_IDS = new Set(['hanin_p1', 'hanin_p2', 'hanin_p3', 'hanin_p4']);
+const DELETED_LEGACY_IDS = new Set(['hanin_p1', 'hanin_p2', 'hanin_p3', 'hanin_p4', 'hanin_p5']);
 
-const PREVIEW_PRODUCTS = [
-  {
-    id: "hanin_p5",
-    name: "فستان سهرة ماكسي حرير فاخر (Luxury Silk Evening Dress)",
-    subtitle: "Fashion by Hanin Couture",
-    price: 7800,
-    oldPrice: 9500,
-    price2: 7200,
-    price3: 6800,
-    description: "فستان سهرة ماكسي راقٍ وأنيق مصنوع من خامة الحرير الساتان الفاخر، بقصة انسيابية ساحرة وخصر محدد يبرز جمال الإطلالة. مثالي للمناسبات الخاصة، الأعراس والحفلات الراقية. خياطة وتفصيل عالي الجودة وتصميم محتشم وعصري.",
-    image: "images/luxury_dress.jpg",
-    images: ["images/luxury_dress.jpg"],
-    sizes: ["38", "40", "42", "44", "46"],
-    colors: [
-      { name: "أخضر زمردي ملكي", hex: "#0b4f3f" },
-      { name: "عنابي بوردو فاخر", hex: "#5a111a" },
-      { name: "أسود ملكي ساحر", hex: "#141416" },
-      { name: "بيج شمبانيا ناعم", hex: "#d8c4a5" }
-    ],
-    videoUrl: ""
-  }
-];
+const PREVIEW_PRODUCTS = [];
 
 const INITIAL_DEMO_ORDERS = [];
 

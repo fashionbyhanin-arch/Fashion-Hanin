@@ -2,7 +2,7 @@
    Fashion by Hanin – Service Worker (Client Preview Mode)
    ============================================= */
 
-const CACHE_NAME = 'fashion-hanin-preview-v16';
+const CACHE_NAME = 'fashion-hanin-preview-v17';
 
 // ===== INSTALL =====
 self.addEventListener('install', event => {
