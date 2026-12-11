@@ -16,18 +16,14 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <!-- Standalone Preview Data Layer -->
   <script>
-    // حذف أي تخزين مؤقت أو Service Worker قديم للمشاريع السابقة تلقائياً
+    // حذف أي Service Worker قديم من مشاريع أخرى فقط دون المساس بـ PWA لوحة التحكم
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(function (registrations) {
         for (let registration of registrations) {
-          registration.unregister();
-        }
-      });
-    }
-    if ('caches' in window) {
-      caches.keys().then(function (names) {
-        for (let name of names) {
-          caches.delete(name);
+          const scriptUrl = (registration.active && registration.active.scriptURL) || '';
+          if (scriptUrl && !scriptUrl.endsWith('/service-worker.js')) {
+            registration.unregister();
+          }
         }
       });
     }
@@ -36,8 +32,8 @@
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
-  <script src="preview-data.js?v=3.0"></script>
-  <script src="firebase-config.js?v=1.0"></script>
+  <script src="preview-data.js?v=3.1"></script>
+  <script src="firebase-config.js?v=1.1"></script>
   <link rel="stylesheet" href="style.css?v=4.0" />
   <script>
     // المتجر في الوضع المضيء الفاخر دائماً (Light Mode Only)

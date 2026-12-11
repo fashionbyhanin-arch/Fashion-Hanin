@@ -165,8 +165,15 @@ const FashionDB = {
 
     // الاستماع الحي والمباشر لـ Firestore
     return firestoreDb.collection('products').onSnapshot(snap => {
+      const deletedIds = (window.PREVIEW_DATA && typeof window.PREVIEW_DATA.getDeletedProductIds === 'function')
+        ? window.PREVIEW_DATA.getDeletedProductIds()
+        : new Set(['hanin_p1', 'hanin_p2', 'hanin_p3', 'hanin_p4']);
       const list = [];
       snap.forEach(doc => {
+        // إذا كانت القراءة من الكاش المحلي أثناء انقطاع الشبكة، نستبعد المحذوفات المحلية
+        if (snap.metadata && snap.metadata.fromCache && deletedIds.has(String(doc.id))) {
+          return;
+        }
         list.push({ id: doc.id, ...doc.data() });
       });
       // تحديث الكاش المحلي فوراً
@@ -183,6 +190,9 @@ const FashionDB = {
 
     // 1. مزامنة محلية فورية دائماً
     if (window.PREVIEW_DATA) {
+      if (typeof window.PREVIEW_DATA.unmarkProductDeleted === 'function') {
+        window.PREVIEW_DATA.unmarkProductDeleted(id);
+      }
       let prods = window.PREVIEW_DATA.getStoredProducts();
       const idx = prods.findIndex(p => p.id === id);
       if (idx !== -1) prods[idx] = toSave;
@@ -190,11 +200,11 @@ const FashionDB = {
       window.PREVIEW_DATA.saveStoredProducts(prods);
     }
 
-    // 2. مزامنة Firestore السحابية مع مهلة أمان صارمة (2.5 ثانية) لضمان عدم تعليق الواجهة أبداً
+    // 2. مزامنة Firestore السحابية مع مهلة أمان صارمة (5 ثوانٍ) لضمان عدم تعليق الواجهة
     if (firestoreDb) {
       try {
         const firestoreWrite = firestoreDb.collection('products').doc(id).set(toSave, { merge: true });
-        const timeoutPromise = new Promise(resolve => setTimeout(resolve, 2500));
+        const timeoutPromise = new Promise(resolve => setTimeout(resolve, 5000));
         await Promise.race([firestoreWrite, timeoutPromise]);
       } catch (err) {
         console.warn('[FashionDB] تعذر الحفظ الفوري في Firestore، تم الحفظ محلياً:', err.message);
@@ -204,18 +214,26 @@ const FashionDB = {
   },
 
   async deleteProduct(productId) {
-    // 1. حذف محلي فوري
+    // 1. حذف محلي فوري وتسجيل المعرف كمحذوف لمنع عودته
     if (window.PREVIEW_DATA) {
+      if (typeof window.PREVIEW_DATA.markProductDeleted === 'function') {
+        window.PREVIEW_DATA.markProductDeleted(productId);
+      }
       let prods = window.PREVIEW_DATA.getStoredProducts().filter(p => p.id !== productId);
       window.PREVIEW_DATA.saveStoredProducts(prods);
     }
-    // 2. حذف سحابي من Firestore مع مهلة أمان
+    // 2. حذف سحابي فعلي من Firestore وعدم إخفاء أخطاء الصلاحيات
     if (firestoreDb) {
+      const firestoreDelete = firestoreDb.collection('products').doc(productId).delete();
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('انتهت مهلة الاتصال بسحابة Firestore أثناء حذف المنتج')), 8000)
+      );
       try {
-        const firestoreDelete = firestoreDb.collection('products').doc(productId).delete();
-        const timeoutPromise = new Promise(resolve => setTimeout(resolve, 2500));
         await Promise.race([firestoreDelete, timeoutPromise]);
       } catch (err) {
+        if (err && (err.code === 'permission-denied' || err.code === 'unauthenticated')) {
+          throw new Error('لا توجد صلاحية لحذف المنتج من Firestore: ' + err.message);
+        }
         console.warn('[FashionDB] تعذر الحذف الفوري من Firestore، تم الحذف محلياً:', err.message);
       }
     }

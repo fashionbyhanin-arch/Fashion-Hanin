@@ -37,24 +37,65 @@ const INITIAL_DEMO_CHATS = [];
 
 const STORAGE_KEYS = {
   PRODUCTS: 'fashion_hanin_store_products',
+  DELETED_PRODUCTS: 'fashion_hanin_deleted_products',
   ORDERS: 'fashion_hanin_store_orders',
   CHATS: 'fashion_hanin_store_chats',
   SETTINGS: 'fashion_hanin_store_settings'
 };
 
-// تصفير وتهيئة التخزين الحقيقي لمتجر Fashion by Hanin وتنظيف المنتجات القديمة والمحادثات التجريبية تلقائياً
+function getDeletedProductIds() {
+  const deleted = new Set(DELETED_LEGACY_IDS);
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.DELETED_PRODUCTS);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        parsed.forEach(id => {
+          if (id) deleted.add(String(id));
+        });
+      }
+    }
+  } catch (e) {}
+  return deleted;
+}
+
+function markProductDeleted(productId) {
+  if (!productId) return;
+  try {
+    const deleted = getDeletedProductIds();
+    deleted.add(String(productId));
+    localStorage.setItem(STORAGE_KEYS.DELETED_PRODUCTS, JSON.stringify([...deleted]));
+  } catch (e) {}
+}
+
+function unmarkProductDeleted(productId) {
+  if (!productId) return;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.DELETED_PRODUCTS);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const filtered = parsed.filter(id => String(id) !== String(productId));
+      localStorage.setItem(STORAGE_KEYS.DELETED_PRODUCTS, JSON.stringify(filtered));
+    }
+  } catch (e) {}
+}
+
+// تصفير وتهيئة التخزين الحقيقي لمتجر Fashion by Hanin وتنظيف المنتجات المحذوفة والمحادثات التجريبية تلقائياً
 try {
+  const deletedIds = getDeletedProductIds();
   const currentProds = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
-  if (currentProds) {
+  if (currentProds !== null) {
     let list = JSON.parse(currentProds);
     if (Array.isArray(list)) {
-      const filtered = list.filter(item => item && !DELETED_LEGACY_IDS.has(item.id));
+      const filtered = list.filter(item => item && !deletedIds.has(String(item.id)));
       if (filtered.length !== list.length) {
-        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(filtered.length ? filtered : PREVIEW_PRODUCTS));
+        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(filtered));
       }
     }
   } else {
-    localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(PREVIEW_PRODUCTS));
+    const initialList = PREVIEW_PRODUCTS.filter(item => item && !deletedIds.has(String(item.id)));
+    localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(initialList));
   }
 
   // تنظيف المحادثات التجريبية من التخزين المحلي لمرة واحدة
@@ -65,41 +106,26 @@ try {
 } catch(e) {}
 
 function getStoredProducts() {
+  const deletedIds = getDeletedProductIds();
   try {
     const data = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
     if (data !== null) {
       let parsed = JSON.parse(data);
       if (Array.isArray(parsed)) {
-        // استبعاد أي منتجات محذوفة سابقة من التخزين المحلي
-        const beforeLen = parsed.length;
-        parsed = parsed.filter(item => item && !DELETED_LEGACY_IDS.has(item.id));
-        let hasChanges = (parsed.length !== beforeLen);
-
-        // إذا أصبحت القائمة فارغة نعيد تعيينها بقائمة المنتجات المعتمدة الحالية
-        if (parsed.length === 0) {
-          parsed = [...PREVIEW_PRODUCTS];
-          hasChanges = true;
-        } else {
-          // دمج المنتجات الافتراضية الجديدة تلقائياً في حال لم تكن مضافة مسبقاً
-          PREVIEW_PRODUCTS.forEach(p => {
-            if (!parsed.some(item => item && item.id === p.id)) {
-              parsed.push(p);
-              hasChanges = true;
-            }
-          });
+        // استبعاد أي منتجات محذوفة من التخزين المحلي دون إعادة إضافة المنتجات المحذوفة إطلاقاً
+        const filtered = parsed.filter(item => item && !deletedIds.has(String(item.id)));
+        if (filtered.length !== parsed.length) {
+          saveStoredProducts(filtered);
         }
-
-        if (hasChanges) {
-          saveStoredProducts(parsed);
-        }
-        return parsed;
+        return filtered;
       }
     }
   } catch (e) {
     console.warn("[Preview] Could not parse stored products:", e);
   }
-  saveStoredProducts(PREVIEW_PRODUCTS);
-  return [...PREVIEW_PRODUCTS];
+  const fallback = PREVIEW_PRODUCTS.filter(item => item && !deletedIds.has(String(item.id)));
+  saveStoredProducts(fallback);
+  return fallback;
 }
 
 function saveStoredProducts(productsList) {
@@ -209,6 +235,9 @@ window.PREVIEW_DATA = {
   products: PREVIEW_PRODUCTS,
   getStoredProducts,
   saveStoredProducts,
+  getDeletedProductIds,
+  markProductDeleted,
+  unmarkProductDeleted,
   resetProductsToDefault,
   getStoredOrders,
   saveStoredOrders,
